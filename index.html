@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#00a86b">
+<meta name="apple-mobile-web-app-title" content="Schuldenmap">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Schuldenmap</title>
+<meta name="claude:search" content="Schuldenmap is een mobiele webapp waarmee jongeren grip krijgen op hun schulden. Je fotografeert een brief, de app leest schuldeiser, bedrag, kenmerk en contact uit en jij controleert het. Je ziet een schema van al je schulden, een checklist om verborgen schulden online te vinden, een incassokosten-check, kant-en-klare mails, een budget en per gemeente in Zuid-Holland de route naar schuldhulp. Groen-wit ontwerp als een medicijndoosje; alles blijft op je toestel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday money tool, kind and calm, no judgement
+   IDEA a pharmacy box: one clear label, the dose (what to do next), the leaflet (letters, help)
+   PICTURE the total debt as a large figure over a meter of letters handled, then the ordered list
+   COLOUR white, emerald #00a86b block, pale pink #ffd6e0 for urgent, black ink; night #04140d
+   TYPE Schibsted Grotesk 800 display + Schibsted Grotesk text
+   LAYOUT laptop: green label band, tabs, then two columns (list + side panel); phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#eef6f1);--soft:light-dark(#5a6460,#a9b8b0);--g:#00a86b;--gd:light-dark(#007a4e,#3fd49a);--pink:light-dark(#ffd6e0,#4a2430);--pinkink:light-dark(#7a1d33,#ffc2d1);--line:light-dark(#dfe5e2,#1f3a2e);--panel:light-dark(#f3f8f5,#0b2219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.label{background:var(--g);color:#04140d}
+.label h1{font-size:clamp(34px,6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.label p{margin:6px 0 0;max-width:60ch;font-size:16px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
+.total{text-align:right}
+.total b{display:block;font-size:clamp(34px,7vw,64px);line-height:1;font-weight:800;white-space:nowrap}
+.total span{font-size:14px}
+.meter{margin-top:18px;height:16px;background:color-mix(in srgb,#04140d 22%,transparent);border-radius:8px;overflow:hidden}
+.meter i{display:block;height:100%;background:#04140d;width:0;transition:width .5s}
+.mtxt{font-size:14px;margin-top:6px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto}
+nav a{flex:none;text-decoration:none;color:var(--ink);padding:10px 14px;border-radius:22px;font-weight:600;font-size:15px;min-height:44px}
+nav a.on{background:var(--ink);color:var(--bg)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+section{display:none}section.on{display:block}
+h2{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+h3{font-size:18px;margin:0 0 6px}
+.lead{color:var(--soft);margin:0 0 18px;max-width:65ch}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+details.row{border-bottom:1px solid var(--line)}
+details.row>summary{list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto 18px;gap:12px;align-items:center;padding:12px 0;cursor:pointer;min-height:60px}
+details.row>summary::-webkit-details-marker{display:none}
+.dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;background:var(--ink);color:var(--bg)}
+.dot.hot{background:#e0457b;color:#fff}.dot.ok{background:var(--g);color:#04140d}
+.nm b{display:block;font-weight:600;line-height:1.25}.nm small{display:block;font-size:14px;color:var(--soft)}
+details.row.done .nm b{color:var(--soft)}
+.chev{width:10px;height:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);margin-top:-4px}
+details.row[open] .chev{transform:rotate(-135deg);margin-top:4px}
+.more{padding:0 0 14px 44px}.more p{margin:0 0 6px}
+button.ghost{border-color:transparent;color:var(--soft)}
+.donegrp>summary{cursor:pointer;padding:12px 0;font-weight:600;color:var(--soft);min-height:44px}
+.debt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.rank{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--ink);color:var(--bg)}
+.debt.done .rank{background:var(--g);color:#04140d}
+.debt.done .who{text-decoration:line-through;color:var(--soft)}
+.who{font-weight:600}
+.meta{font-size:14px;color:var(--soft)}
+.next{font-size:14px;margin-top:2px}
+.amt{text-align:right;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--line);white-space:nowrap}
+.chip.hot{background:var(--pink);color:var(--pinkink)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+button,.btn{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.main,.btn.main{background:var(--g);border-color:var(--g);color:#04140d}
+button.small{min-height:36px;padding:4px 10px;font-size:14px}
+label{display:block;font-weight:600;font-size:15px;margin:12px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;max-width:100%;min-width:0;display:block;min-height:46px;-webkit-appearance:none;appearance:none;padding:10px 12px;border:1px solid var(--soft);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:260px;font-size:15px;line-height:1.5}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.note{font-size:14px;color:var(--soft)}
+.urgent{background:var(--pink);color:var(--pinkink);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+.urgent b{display:block}
+.big{font-size:clamp(30px,5vw,44px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:0 0 18px 48px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--g);color:#04140d;font-weight:800;display:grid;place-items:center}
+.ok{color:var(--gd);font-weight:600}.bad{color:var(--pinkink);font-weight:600}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--g)}
+.tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs2 button.on{background:var(--ink);color:var(--bg)}
+.preview{max-width:100%;max-height:220px;border-radius:8px;margin-top:8px;display:none}
+.nextcard{background:var(--ink);color:var(--bg);border-radius:16px;padding:18px 20px}
+.nextcard small{display:block;font-size:14px;opacity:.8}.nextcard b{display:block;font-size:22px;line-height:1.2;margin:2px 0 6px}.nextcard p{margin:0 0 12px}
+.nextcard .btn{background:var(--g);border-color:var(--g);color:#04140d;font-size:17px;min-height:52px}
+.plan{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.plan li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.plan li .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;border:2px solid var(--ink)}
+.plan li.ok .n{background:var(--g);border-color:var(--g);color:#04140d}.plan li.ok b{color:var(--soft)}
+.plan li.now{border:2px solid var(--ink)}
+.plan b{display:block;line-height:1.25}.plan small{color:var(--soft);font-size:14px}
+dl.sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:6px 0 14px;font-size:16px}dl.sum dt{color:var(--soft)}dl.sum dd{margin:0;font-weight:600;overflow-wrap:anywhere}dl.sum dd.miss{color:var(--pinkink);font-weight:400}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.shots{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px}.shot{font-size:17px;min-height:56px;padding:12px 18px}
+.okmsg{background:color-mix(in srgb,var(--g) 18%,var(--bg));border:2px solid var(--g);border-radius:12px;padding:12px 14px;margin:12px 0}
+.okmsg b{display:block}
+pre{white-space:pre-wrap;font-size:13px;max-height:220px;overflow:auto;background:var(--bg);padding:8px;border-radius:8px}
+.hl{background:color-mix(in srgb,var(--g) 14%,var(--bg))}
+.sch{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:15px}
+.sch .b{height:22px;border-radius:4px;background:var(--ink)}.sch .b.hot{background:#e0457b}.sch .b.done{background:var(--g)}
+.sch>span:first-child,.sch>span{overflow-wrap:anywhere}
+.sch .v{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin:14px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.kpi span{font-size:13px;color:var(--soft)}
+.zi{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.zi input[type=checkbox]{width:28px;height:28px;margin-top:2px;accent-color:var(--g)}
+.legend{font-size:13px;color:var(--soft);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.help{position:fixed;right:16px;bottom:16px;z-index:6;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft);padding-bottom:90px}
+main.band{padding-bottom:88px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.top{grid-template-columns:minmax(0,1fr)}.total{text-align:left}}
+@media(max-width:600px){.label p{display:none}.label.band{padding-block:14px}.total b{font-size:34px}.meter{margin-top:10px}}
+@media(max-width:560px){.row2{grid-template-columns:minmax(0,1fr);gap:0}}
+input[type=date]{text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+select{background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:32px}
+input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;min-height:0;display:inline-block}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+.tabbar{display:none}
+@media(max-width:700px){
+.tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;top:auto;z-index:7;background:var(--bg);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.tabbar a{padding:2px;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--soft);text-decoration:none;min-height:48px;justify-content:center}
+.tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabbar a.on{color:var(--ink);background:none}
+.tabbar a.cam{color:#04140d}.tabbar a.cam svg{background:var(--g);border-radius:50%;width:44px;height:44px;padding:9px;margin-top:-18px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.help{display:none}
+footer{padding-bottom:150px}
+}
+@media(display-mode:standalone){#install{display:none}.label{padding-top:max(20px,env(safe-area-inset-top,0px))}}
+</style>
+</head>
+<body>
+<header class="label band"><div class="wrap">
+  <div class="top">
+    <div><h1>Schuldenmap</h1><p>Al je brieven op één plek, op volgorde van wat eerst moet. Alles blijft op je eigen telefoon.</p></div>
+    <div class="total"><b id="tot">€ 0</b><span id="totsub">open schuld</span></div>
+  </div>
+  <div class="meter" aria-hidden="true"><i id="mbar"></i></div>
+  <div class="mtxt" id="mtxt"></div>
+</div></header>
+
+<nav aria-label="Onderdelen"><div class="scroll">
+  <a href="#overzicht">Overzicht</a><a href="#toevoegen">Brief toevoegen</a><a href="#checks">Kosten-check</a><a href="#brieven">Brieven</a><a href="#zoeken">Schulden zoeken</a><a href="#budget">Budget</a><a href="#gemeente">Hulp in je gemeente</a>
+</div></nav>
+
+<main class="band"><div class="wrap">
+
+<section id="v-overzicht">
+  <div id="nextcard" class="nextcard"></div>
+  <h2 style="margin-top:22px">Jouw plan</h2>
+  <ol class="plan" id="plan"></ol>
+  <div id="urg"></div>
+  <div id="schema"></div>
+  <h3 style="margin-top:22px">Alle brieven <span class="note" style="font-weight:400">tik voor details</span></h3>
+  <p class="note" id="samplenote"></p>
+  <div id="list"></div>
+  <div class="acts" style="margin-top:12px"><a class="btn main" href="#toevoegen">Foto van brief maken</a><button id="clearSample" type="button">Voorbeelden wissen</button></div>
+</section>
+
+<section id="v-toevoegen">
+  <div class="cols">
+    <form id="f" class="panel" autocomplete="off">
+      <h2 id="ftitle">Brief toevoegen</h2>
+      <p class="lead" id="flead">Maak een foto van de brief. De app schrijft alles op. Jij kijkt of het klopt.</p>
+      <div class="shots"><label class="btn main shot" for="foto">Maak een foto van je brief</label><label class="btn shot" for="foto2">Kies foto of scan</label></div>
+      <input id="foto" class="vh" type="file" accept="image/*" capture="environment"><input id="foto2" class="vh" type="file" accept="image/*">
+      <img id="prev" class="preview" alt="Foto van je brief">
+      <div id="ocrbox" hidden><div class="bar"><i id="ocrbar"></i></div><p id="ocrtxt" class="note" aria-live="polite"></p></div>
+      <div id="checkmsg" class="okmsg" hidden></div>
+      <div id="sum" hidden><dl class="sum" id="sumdl"></dl><div class="acts"><button type="submit" class="main shot">Klopt, opslaan</button><button type="button" id="fixBtn">Iets aanpassen</button></div></div>
+      <p class="note" id="privnote">Je brief wordt op je eigen telefoon gelezen en nergens heen gestuurd.</p>
+      <button type="button" class="ghost" id="selfBtn" style="padding-left:0">Liever zelf invullen</button>
+      <div id="fields" hidden>
+      <label for="who">Van wie is de brief?</label>
+      <input id="who" placeholder="Bijvoorbeeld Klarna of Vitens">
+      <div class="row2">
+        <div><label for="kind">Soort schuld</label><select id="kind"></select></div>
+        <div><label for="stat">Wat voor brief?</label><select id="stat"></select></div>
+      </div>
+      <div class="row2">
+        <div><label for="hoofd">Oorspronkelijk bedrag (€)</label><input id="hoofd" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div><label for="kost">Extra kosten op de brief (€)</label><input id="kost" type="number" min="0" step="0.01" inputmode="decimal" value="0"></div>
+      </div>
+      <div class="row2">
+        <div><label for="dl">Betalen vóór</label><input id="dl" type="date"></div>
+        <div><label for="ref">Kenmerk of dossiernummer</label><input id="ref"></div>
+      </div>
+      <h3 style="margin-top:18px">Contact van de schuldeiser</h3>
+      <p class="note" style="margin:0">Staat meestal onderaan of bovenaan de brief. Hiermee stuurt de app je brief naar de juiste plek.</p>
+      <div class="row2">
+        <div><label for="email">E-mailadres</label><input id="email" type="email" inputmode="email"></div>
+        <div><label for="tel">Telefoon</label><input id="tel" type="tel"></div>
+      </div>
+      <label for="web">Website</label><input id="web" type="url" inputmode="url">
+      </div>
+      <input type="hidden" id="eid">
+      <details id="rawd" hidden><summary>Tekst die de app las</summary><pre id="raw"></pre></details>
+      <div class="acts" style="margin-top:16px" id="saveRow" hidden><button class="main" type="submit" id="save">Opslaan</button><button type="button" id="cancel">Annuleren</button></div>
+    </form>
+    <aside class="panel">
+      <h3>Brief niet durven openen?</h3>
+      <p>Heel normaal. Open hem samen met iemand, of bel Geldfit: gratis en anoniem, 0800-8115.</p>
+      <h3 style="margin-top:16px">Tips voor een goede foto</h3>
+      <p class="note">Leg de brief plat op een donkere tafel, bij daglicht. Houd je telefoon recht boven de brief, zodat de hele brief in beeld is. Heeft de brief meer pagina's? Fotografeer de pagina met de bedragen.</p>
+    </aside>
+  </div>
+</section>
+
+<section id="v-zoeken">
+  <h2>Heb je nog schulden die je niet kent?</h2>
+  <p class="lead">Veel jongeren hebben schulden waar ze geen brief van zagen. Loop deze plekken langs. Vink af wat je hebt gecheckt. Vind je iets, voeg het dan meteen toe.</p>
+  <div class="bar" aria-hidden="true"><i id="zbar"></i></div><p class="note" id="ztxt"></p>
+  <div id="zlist"></div>
+</section>
+
+<section id="v-checks">
+  <h2>Zijn de incassokosten te hoog?</h2>
+  <p class="lead">De wet bepaalt hoeveel incassokosten er maximaal bij mogen: 15% over de eerste € 2.500, daarna minder, en minimaal € 40. Aanmaningskosten of administratiekosten mogen er niet apart bij.</p>
+  <div class="cols">
+    <div class="panel">
+      <div class="tabs2" id="pick"></div>
+      <div class="row2">
+        <div><label for="cH">Oorspronkelijk bedrag (€)</label><input id="cH" type="number" min="0" step="0.01" inputmode="decimal" value="1200"></div>
+        <div><label for="cK">Gevraagde incassokosten (€)</label><input id="cK" type="number" min="0" step="0.01" inputmode="decimal" value="260"></div>
+      </div>
+      <p style="margin-top:16px">Maximaal toegestaan</p>
+      <div class="big" id="cMax"></div>
+      <p id="cOut"></p>
+      <a class="btn" href="#brieven" id="toBezwaar">Bezwaarbrief maken</a>
+    </div>
+    <aside class="panel">
+      <h3>Achteraf betalen (Klarna en anderen)?</h3>
+      <p>In april 2026 oordeelde Kifid in twee zaken dat Klarna geen verplichte kredietcheck had gedaan. Die klanten hoefden niet te betalen. Je kunt zelf een klacht indienen bij Kifid. Het is geen garantie: elke zaak wordt apart bekeken.</p>
+      <a class="btn" href="https://www.kifid.nl" target="_blank" rel="noopener">Naar Kifid</a>
+      <p class="note" style="margin-top:12px">Wachten op een uitspraak? Ga intussen niet in op nieuwe leningen en meld je wel bij de schuldhulp van je gemeente als je meer schulden hebt.</p>
+    </aside>
+  </div>
+</section>
+
+<section id="v-brieven">
+  <h2>Brief in plaats van bellen</h2>
+  <p class="lead">Kies een schuld en een soort brief. De mail staat klaar met ontvanger, onderwerp en tekst. Jij drukt alleen nog op versturen.</p>
+  <div class="cols">
+    <div class="panel">
+      <div class="row2">
+        <div><label for="lD">Schuld</label><select id="lD"></select></div>
+        <div><label for="lT">Soort brief</label><select id="lT"></select></div>
+      </div>
+      <div class="row2">
+        <div><label for="lName">Je naam</label><input id="lName" autocomplete="name"></div>
+        <div><label for="lPer">Per maand betalen (€)</label><input id="lPer" type="number" min="0" step="1" inputmode="decimal" value="25"></div>
+      </div>
+      <div id="lTo" class="okmsg"></div>
+      <div id="mailBtns" class="acts" style="margin:0 0 8px"></div>
+      <label for="lTxt">Je brief</label>
+      <textarea id="lTxt"></textarea>
+      <div class="acts" style="margin-top:10px"><button type="button" id="copy">Kopieer brief</button><span class="note" id="copied" aria-live="polite"></span></div>
+    </div>
+    <aside class="panel">
+      <h3>Toch bellen?</h3>
+      <p>Zeg dit: "Ik bel over kenmerk [nummer]. Ik wil deze schuld betalen, maar niet in één keer. Ik kan € [bedrag] per maand. Kunt u dat schriftelijk bevestigen?"</p>
+      <p class="note">Schrijf de naam van wie je spreekt en de datum op. Spreek niet meer af dan je volgens je budget kunt.</p>
+      <p class="note">Deze brieven zijn voorbeelden, geen juridisch advies. Twijfel je? Het Juridisch Loket helpt gratis.</p>
+    </aside>
+  </div>
+</section>
+
+<section id="v-budget">
+  <h2>Hoeveel kun je aflossen?</h2>
+  <p class="lead">Vul je inkomen en vaste lasten per maand in. Dan zie je wat overblijft, en hoe lang aflossen duurt.</p>
+  <div class="cols">
+    <div class="panel" id="bud"></div>
+    <aside class="panel">
+      <p>Elke maand over</p>
+      <div class="big" id="left"></div>
+      <div class="bar" aria-hidden="true"><i id="leftbar"></i></div>
+      <p id="leftTxt"></p>
+      <h3 style="margin-top:16px">Mis je geen geld?</h3>
+      <p class="note">Studenten vergeten vaak zorgtoeslag of huurtoeslag aan te vragen. Check dit op toeslagen.nl. Lukt aflossen niet binnen 18 maanden, dan is schuldhulp via je gemeente waarschijnlijk de snelste weg.</p>
+    </aside>
+  </div>
+</section>
+
+<section id="v-gemeente">
+  <h2>Hulp in je gemeente</h2>
+  <p class="lead">Kies je gemeente. Je ziet dan waar je je meldt voor schuldhulp. Die hulp is gratis.</p>
+  <label for="gem">Mijn gemeente</label>
+  <select id="gem" style="max-width:420px"></select>
+  <div class="urgent" style="margin-top:16px"><b>Dreigt je huis, stroom of water weg te gaan?</b>Bel je gemeente vandaag nog en zeg dat het om een crisis gaat. Dan moet je binnen 3 werkdagen geholpen worden.</div>
+  <div class="cols">
+    <div id="gemInfo"></div>
+    <aside class="panel">
+      <h3>Jouw overzicht voor het gesprek</h3>
+      <p class="note">Kopieer deze tekst en plak hem in het formulier of een mail. Er wordt niets automatisch verstuurd.</p>
+      <textarea id="dossier" readonly style="min-height:220px"></textarea>
+      <div class="acts" style="margin-top:10px"><button class="main" type="button" id="copyD">Kopieer overzicht</button><span class="note" id="copiedD" aria-live="polite"></span></div>
+      <p class="note" style="margin-top:12px">Geldfit (gratis en anoniem): 0800-8115 · geldfit.nl</p>
+    </aside>
+  </div>
+</section>
+
+</div></main>
+
+<a class="btn main help" href="https://www.geldfit.nl" target="_blank" rel="noopener">Praat met iemand</a>
+<nav class="tabbar" aria-label="Snel naar">
+  <a href="#overzicht" data-v="overzicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Overzicht</a>
+  <a href="#zoeken" data-v="zoeken"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>Zoeken</a>
+  <a href="#toevoegen" data-v="toevoegen" class="cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</a>
+  <a href="#brieven" data-v="brieven"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg>Brieven</a>
+  <a href="#gemeente" data-v="gemeente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 6v11H4V9z"/><path d="M10 20v-5h4v5"/></svg>Hulp</a>
+</nav>
+
+<footer class="band"><div class="wrap">
+  <div id="install" class="panel" style="margin-bottom:16px">
+    <h3>Zet Schuldenmap op je telefoon</h3>
+    <button type="button" class="main" id="installBtn" hidden>Installeer de app</button>
+    <p id="installTxt" class="note" style="margin:8px 0 0"><b>iPhone:</b> open deze pagina in Safari, tik op Delen (vierkant met pijl) en kies "Zet op beginscherm". <b>Android:</b> open in Chrome, tik op de drie puntjes en kies "App installeren" of "Toevoegen aan startscherm".</p>
+  </div>
+  <p>Eerste testversie. Je gegevens staan alleen in deze browser op dit toestel; wis je browsergegevens, dan ben je ze kwijt. Dit is informatie en geen persoonlijk financieel of juridisch advies. Zet de app op je beginscherm via het deelmenu van je browser: "Zet op beginscherm".</p>
+  <div class="acts"><button type="button" id="wipe">Alles wissen</button></div>
+</div></footer>
+
+<dialog id="dlg"><div style="padding:20px"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="acts"><button class="main" type="button" id="dlgOk">Ja</button><button type="button" id="dlgNo">Nee</button></div></div></dialog>
+
+<script src="ocr/tesseract.min.js"></script>
+<script src="ocr/parse.js"></script>
+<script src="gemeenten.js"></script>
+<script src="instanties.js"></script>
+<script>
+{
+const KINDS=[['huur','Huur',1],['energie','Energie of water',1],['zorg','Zorgverzekering',1],['cjib','Boete (CJIB)',2],['belasting','Belasting of toeslag terugbetalen',2],['duo','DUO',3],['telefoon','Telefoon of internet',4],['bnpl','Achteraf betalen (Klarna e.d.)',5],['webshop','Webwinkel of abonnement',5],['overig','Overig',5]];
+const STATS=[['rekening','Rekening',0],['aanmaning','Aanmaning of herinnering',1],['incasso','Incassobureau',2],['deurwaarder','Deurwaarder of dagvaarding',3]];
+const NEXT={rekening:'Betaal op tijd of vraag een betalingsregeling aan.',aanmaning:'Reageer binnen 14 dagen: betalen of regeling vragen.',incasso:'Check de incassokosten en vraag een betalingsregeling.',deurwaarder:'Neem vandaag contact op met de schuldhulp van je gemeente of de deurwaarder.'};
+const SAMPLE=[
+ {id:'s1',who:'Achteraf-betaaldienst (via incassobureau)',kind:'bnpl',stat:'incasso',hoofd:3950,kost:620,dl:'',ref:'KL-48213',done:false,sample:true},
+ {id:'s2',who:'Woningcorporatie',kind:'huur',stat:'aanmaning',hoofd:540,kost:0,dl:'',ref:'HR-2211',done:false,sample:true},
+ {id:'s3',who:'Zorgverzekeraar',kind:'zorg',stat:'aanmaning',hoofd:286,kost:0,dl:'',ref:'ZV-90311',done:false,sample:true},
+ {id:'s4',who:'Telefoonabonnement',kind:'telefoon',stat:'rekening',hoofd:78,kost:0,dl:'',ref:'T-5530',done:true,sample:true}];
+const BUD0={in:[['Bijbaan',620],['Studiefinanciering (aanvullend)',300],['Zorgtoeslag',123]],out:[['Huur',450],['Zorgverzekering',155],['Telefoon',20],['Eten en drinken',220],['Vervoer',40]]};
+let st={debts:SAMPLE,bud:BUD0,name:''};
+try{const s=JSON.parse(localStorage.getItem('schuldenmap')||'null');if(s&&s.debts)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('schuldenmap',JSON.stringify(st))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>'€ '+(Math.round(n*100)/100).toLocaleString('nl-NL',{minimumFractionDigits:0,maximumFractionDigits:2});
+const kind=k=>KINDS.find(x=>x[0]===k)||KINDS[9];
+const stat=k=>STATS.find(x=>x[0]===k)||STATS[0];
+const amount=d=>(+d.hoofd||0)+(+d.kost||0);
+const score=d=>kind(d.kind)[2]*10-stat(d.stat)[2]*12;
+const sorted=()=>[...st.debts].sort((a,b)=>(a.done-b.done)||(score(a)-score(b))||(amount(b)-amount(a)));
+const maxKost=h=>{if(h<=0)return 0;const tiers=[[2500,.15],[2500,.10],[5000,.05],[190000,.01],[Infinity,.005]];let r=h,t=0;for(const [cap,p] of tiers){const part=Math.min(r,cap);t+=part*p;r-=part;if(r<=0)break}return Math.min(Math.max(40,t),6775)};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ask=(t,p)=>new Promise(res=>{const d=$('dlg');$('dlgT').textContent=t;$('dlgP').textContent=p;$('dlgOk').onclick=()=>{d.close();res(true)};$('dlgNo').onclick=()=>{d.close();res(false)};d.showModal()});
+
+$('kind').innerHTML=KINDS.map(k=>`<option value="${k[0]}">${k[1]}</option>`).join('');
+$('stat').innerHTML=STATS.map(k=>`<option value="${k[0]}">${k[1]}</option>`).join('');
+$('kind').value='overig';
+
+function renderHead(){
+  const open=st.debts.filter(d=>!d.done),tot=open.reduce((a,d)=>a+amount(d),0),n=st.debts.length,done=n-open.length;
+  $('tot').textContent=eur(tot);$('totsub').textContent=`open schuld bij ${open.length} ${open.length===1?'schuldeiser':'schuldeisers'}`;
+  $('mbar').style.width=(n?done/n*100:0)+'%';$('mtxt').textContent=n?`${done} van ${n} brieven geregeld`:'Nog geen brieven. Begin met de eerste.';
+}
+function renderList(){
+  const L=sorted();let i=0;
+  const row=d=>{const s=stat(d.stat),hot=!d.done&&(s[2]>=2||kind(d.kind)[2]===1);if(!d.done)i++;
+    const sub=d.done?'Geregeld':[s[1],d.sent?'brief verstuurd':'',d.dl?'vóór '+d.dl.split('-').reverse().slice(0,2).join('-'):''].filter(Boolean).join(' · ');
+    return `<details class="row${d.done?' done':''}"><summary><span class="dot${hot?' hot':''}${d.done?' ok':''}">${d.done?'✓':i}</span><span class="nm"><b>${esc(d.who)}</b><small>${esc(sub)}</small></span><span class="amt">${eur(amount(d))}</span><span class="chev" aria-hidden="true"></span></summary><div class="more">${d.done?'':`<p class="next"><b>Volgende stap:</b> ${esc(NEXT[d.stat])}</p>`}<p class="meta">${esc(kind(d.kind)[1])}${d.ref?' · kenmerk '+esc(d.ref):''}${d.email?' · '+esc(d.email):''}</p><div class="acts">${d.done?'':`<button class="small main" data-a="mail" data-id="${esc(d.id)}">Stuur brief</button>`}<button class="small" data-a="done" data-id="${esc(d.id)}">${d.done?'Toch nog open':'Geregeld'}</button><button class="small" data-a="edit" data-id="${esc(d.id)}">Wijzig</button><button class="small ghost" data-a="del" data-id="${esc(d.id)}">Verwijder</button></div></div></details>`};
+  const op=L.filter(d=>!d.done),dn=L.filter(d=>d.done);
+  $('list').innerHTML=L.length?op.map(row).join('')+(dn.length?`<details class="donegrp"><summary>Geregeld (${dn.length})</summary>${dn.map(row).join('')}</details>`:''):'<p class="lead">Nog niets toegevoegd. Maak een foto van je eerste brief.</p>';
+  const urg=st.debts.filter(d=>!d.done&&(d.stat==='deurwaarder'||(kind(d.kind)[2]===1&&stat(d.stat)[2]>=1)));
+  $('urg').innerHTML=urg.length?`<div class="urgent"><b>Eerst dit: ${esc(urg.map(d=>d.who).join(', '))}</b>Dit heeft de grootste gevolgen. Regel dit deze week.</div>`:'';
+  const s=st.debts.some(d=>d.sample);$('samplenote').textContent=s?'Dit zijn verzonnen voorbeelden om te laten zien hoe het werkt. Wis ze en begin met je eigen brieven.':'';$('clearSample').style.display=s?'':'none';
+  const first=L.find(d=>!d.done);
+}
+$('list').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=st.debts.find(x=>x.id===b.dataset.id);if(!d)return;
+  if(b.dataset.a==='done'){d.done=!d.done}
+  else if(b.dataset.a==='del'){if(!await ask('Verwijderen?',`Wil je ${d.who} uit je overzicht halen?`))return;st.debts=st.debts.filter(x=>x!==d)}
+  else if(b.dataset.a==='edit'){fill(d);location.hash='toevoegen';return}
+  else if(b.dataset.a==='mail'){openLetterFor(d);return}
+  save();all()});
+$('clearSample').onclick=async()=>{if(!await ask('Voorbeelden wissen?','Je eigen brieven blijven staan.'))return;st.debts=st.debts.filter(d=>!d.sample);save();all()};
+$('wipe').onclick=async()=>{if(!await ask('Alles wissen?','Al je brieven en je budget worden van dit toestel gewist.'))return;st={debts:[],bud:{in:[['Bijbaan',0]],out:[['Huur',0]]},name:''};try{localStorage.removeItem('schuldenmap')}catch(e){}all()};
+
+function showFields(on){$('fields').hidden=!on;$('saveRow').hidden=!on;$('selfBtn').hidden=on||!$('sum').hidden}
+function fill(d){$('ftitle').textContent=d?'Brief wijzigen':'Brief toevoegen';$('sum').hidden=true;showFields(!!d);$('eid').value=d?d.id:'';$('who').value=d?d.who:'';$('kind').value=d?d.kind:'overig';$('stat').value=d?d.stat:'rekening';$('hoofd').value=d?d.hoofd:'';$('kost').value=d?d.kost:0;$('dl').value=d?d.dl:'';$('ref').value=d?d.ref:'';$('email').value=d&&d.email||'';$('tel').value=d&&d.tel||'';$('web').value=d&&d.web||'';$('prev').style.display='none';$('foto').value='';$('foto2').value='';$('ocrbox').hidden=true;$('checkmsg').hidden=true;$('rawd').hidden=true;$('save').textContent='Opslaan';document.querySelectorAll('#f .hl').forEach(x=>x.classList.remove('hl'))}
+let ocrW=null;
+const rel=p=>new URL(p,location.href).href;
+async function getWorker(){
+  if(ocrW)return ocrW;
+  if(!window.Tesseract)throw new Error('nolib');
+  ocrW=await Tesseract.createWorker('nld',1,{workerPath:rel('ocr/ocrworker.js'),corePath:rel('ocr/core/'),langPath:rel('ocr/lang'),workerBlobURL:false,cacheMethod:'write',logger:m=>{const map={'loading tesseract core':'Lezer laden','initializing tesseract':'Lezer starten','loading language traineddata':'Nederlands laden','initializing api':'Bijna klaar','recognizing text':'Brief lezen'};$('ocrtxt').textContent=(map[m.status]||'Bezig')+'... '+Math.round((m.progress||0)*100)+'%';$('ocrbar').style.width=Math.round((m.progress||0)*100)+'%'}});
+  return ocrW;
+}
+async function loadImg(file){
+  try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){return await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+}
+function toGray(img,maxSide){const sc=Math.min(1,maxSide/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),a=d.data,g=new Uint8ClampedArray(c.width*c.height);for(let i=0,j=0;i<a.length;i+=4,j++)g[j]=.299*a[i]+.587*a[i+1]+.114*a[i+2];return {w:c.width,h:c.height,g}}
+function otsu(g){const h=new Array(256).fill(0);for(let i=0;i<g.length;i+=3)h[g[i]]++;let tot=0,sum=0;for(let i=0;i<256;i++){tot+=h[i];sum+=i*h[i]}let sb=0,wb=0,best=0,t=128;for(let i=0;i<256;i++){wb+=h[i];if(!wb)continue;const wf=tot-wb;if(!wf)break;sb+=i*h[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>best){best=v;t=i}}return t}
+/* Zoek het papier (het lichte vlak) en snij de rest weg */
+function paperBox(G){const s=Math.max(1,Math.round(Math.max(G.w,G.h)/400)),w=Math.floor(G.w/s),h=Math.floor(G.h/s),t=otsu(G.g),m=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)m[y*w+x]=G.g[(y*s)*G.w+x*s]>t?1:0;
+  const rows=[],cols=[];for(let y=0;y<h;y++){let n=0;for(let x=0;x<w;x++)n+=m[y*w+x];rows.push(n/w)}for(let x=0;x<w;x++){let n=0;for(let y=0;y<h;y++)n+=m[y*w+x];cols.push(n/h)}
+  const span=(arr,lim)=>{let a=arr.findIndex(v=>v>lim),b=arr.length-1-[...arr].reverse().findIndex(v=>v>lim);return a<0?[0,arr.length-1]:[a,b]};
+  const [y0,y1]=span(rows,.35),[x0,x1]=span(cols,.35);const bw=(x1-x0)*s,bh=(y1-y0)*s;
+  if(bw<G.w*.3||bh<G.h*.3)return {x:0,y:0,w:G.w,h:G.h};const pad=8*s;return {x:Math.max(0,x0*s-pad),y:Math.max(0,y0*s-pad),w:Math.min(G.w,bw+2*pad),h:Math.min(G.h,bh+2*pad)}}
+/* Maak van de foto een scherpe zwart-wit scan; corrigeert schaduw met een lokaal gemiddelde (Sauvola-achtig) */
+function makeCanvas(img,angle,mode){
+  const G0=toGray(img,2600),bx=paperBox(G0);
+  const src=document.createElement('canvas');src.width=G0.w;src.height=G0.h;const sx=src.getContext('2d');const id=sx.createImageData(G0.w,G0.h);for(let i=0;i<G0.g.length;i++){id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=G0.g[i];id.data[i*4+3]=255}sx.putImageData(id,0,0);
+  const target=2200,sc=Math.min(2,target/Math.max(bx.w,bx.h));const W=Math.round(bx.w*sc),H=Math.round(bx.h*sc);
+  const rot=angle%180!==0,c=document.createElement('canvas');c.width=rot?H:W;c.height=rot?W:H;const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(angle*Math.PI/180);x.imageSmoothingQuality='high';x.drawImage(src,bx.x,bx.y,bx.w,bx.h,-W/2,-H/2,W,H);x.setTransform(1,0,0,1,0,0);
+  const d=x.getImageData(0,0,c.width,c.height),a=d.data,w=c.width,h=c.height,n=w*h;
+  if(mode==='bin'){
+    const I=new Float64Array((w+1)*(h+1)),I2=new Float64Array((w+1)*(h+1));
+    for(let y=0;y<h;y++){let r=0,r2=0;for(let X=0;X<w;X++){const v=a[(y*w+X)*4];r+=v;r2+=v*v;I[(y+1)*(w+1)+X+1]=I[y*(w+1)+X+1]+r;I2[(y+1)*(w+1)+X+1]=I2[y*(w+1)+X+1]+r2}}
+    const R=Math.max(12,Math.round(Math.min(w,h)/60)),k=.2;
+    for(let y=0;y<h;y++){const ya=Math.max(0,y-R),yb=Math.min(h,y+R+1);for(let X=0;X<w;X++){const xa=Math.max(0,X-R),xb=Math.min(w,X+R+1),cnt=(yb-ya)*(xb-xa);
+      const S=I[yb*(w+1)+xb]-I[ya*(w+1)+xb]-I[yb*(w+1)+xa]+I[ya*(w+1)+xa],S2=I2[yb*(w+1)+xb]-I2[ya*(w+1)+xb]-I2[yb*(w+1)+xa]+I2[ya*(w+1)+xa];
+      const m=S/cnt,sd=Math.sqrt(Math.max(0,S2/cnt-m*m)),t=m*(1+k*(sd/128-1)),i=(y*w+X)*4,v=a[i]>t?255:0;a[i]=a[i+1]=a[i+2]=v}}
+  }else{
+    let lo=255,hi=0;for(let i=0;i<a.length;i+=64){lo=Math.min(lo,a[i]);hi=Math.max(hi,a[i])}const r=Math.max(40,hi-lo);
+    for(let i=0;i<a.length;i+=4){const v=Math.max(0,Math.min(255,(a[i]-lo)*255/r));a[i]=a[i+1]=a[i+2]=v}
+  }
+  x.putImageData(d,0,0);return c;
+}
+const okWords=d=>(d.words||[]).filter(w=>w.confidence>60&&/[a-z]{3}/i.test(w.text)).length;
+async function readLetter(file){
+  if(!file)return;
+  fill(null);$('prev').src=URL.createObjectURL(file);$('prev').style.display='block';
+  $('ocrbox').hidden=false;$('ocrtxt').textContent='Lezer laden... 0%';$('ocrbar').style.width='0%';
+  try{
+    const [w,img]=await Promise.all([getWorker(),loadImg(file)]);
+    const run=async(angle,mode,label)=>{$('ocrtxt').textContent=label;const r=await w.recognize(makeCanvas(img,angle,mode));return {d:r.data,angle,mode,score:okWords(r.data)+r.data.confidence/10}};
+    let best=await run(0,'gray','Brief lezen...');
+    if(best.d.confidence<55||okWords(best.d)<15){for(const ang of [90,270,180]){const r=await run(ang,'gray','Brief draaien en opnieuw lezen...');if(r.score>best.score)best=r;if(best.d.confidence>70)break}}
+    const alt=await run(best.angle,'bin','Schaduw wegwerken en nog eens lezen...');
+    let r=parseLetter(best.d.text||''),r2=parseLetter(alt.d.text||'');
+    if(alt.score>best.score){[r,r2]=[r2,r];best=alt}
+    for(const k of Object.keys(r)){if((r[k]===''||r[k]===0||r[k]==='overig'||r[k]==='rekening')&&r2[k]&&r2[k]!=='overig'&&r2[k]!=='rekening')r[k]=r2[k]}
+    const data=best.d;
+    $('raw').textContent=data.text||'';$('rawd').hidden=false;
+    $('who').value=r.who;$('kind').value=r.kind;$('stat').value=r.stat;$('hoofd').value=r.hoofd;$('kost').value=r.kost||0;$('dl').value=r.dl;$('ref').value=r.ref;
+    const ins=findInst(r.who+' '+(data.text||'').slice(0,400));
+    $('email').value=r.email||'';$('tel').value=r.tel||(ins&&ins.tel)||'';$('web').value=r.web||(ins&&ins.web)||'';
+    ['who','kind','stat','hoofd','kost','dl','ref','email','tel','web'].forEach(id=>$(id).classList.add('hl'));
+    $('ocrbox').hidden=true;$('save').textContent='Opslaan';
+    const KL=Object.fromEntries(KINDS.map(k=>[k[0],k[1]])),SL=Object.fromEntries(STATS.map(k=>[k[0],k[1]]));
+    const rowsS=[['Van',r.who],['Soort',KL[r.kind]],['Brief',SL[r.stat]],['Bedrag',r.hoofd!==''?eur(+r.hoofd):''],['Extra kosten',r.kost?eur(r.kost):'geen'],['Betalen vóór',r.dl?r.dl.split('-').reverse().join('-'):''],['Kenmerk',r.ref],['E-mail',$('email').value],['Telefoon',$('tel').value]];
+    $('sumdl').innerHTML=rowsS.map(([k,v])=>`<dt>${k}</dt><dd class="${v?'':'miss'}">${v?esc(v):'niet gevonden'}</dd>`).join('');
+    $('checkmsg').innerHTML='<b>Dit heeft de app gelezen.</b>Klopt het? Druk op "Klopt, opslaan". Iets fout of leeg? Druk op "Iets aanpassen".';
+    $('checkmsg').hidden=false;$('sum').hidden=false;showFields(false);$('selfBtn').hidden=true;
+    const miss=[!r.who&&'van wie de brief is',r.hoofd===''&&'het bedrag'].filter(Boolean);
+    if(miss.length){$('checkmsg').innerHTML='<b>Bijna klaar.</b>De app kon '+miss.join(' en ')+' niet lezen. Druk op "Iets aanpassen" en vul het in.'}
+    $('checkmsg').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){
+    showFields(true);$('ocrtxt').textContent=e.message==='nolib'?'De lezer kon niet laden. Vul de gegevens zelf in.':'Lezen lukte niet. Probeer een scherpere foto bij goed licht, of vul het zelf in.';
+    $('ocrbar').style.width='0%';
+  }
+}
+$('selfBtn').onclick=()=>showFields(true);$('fixBtn').onclick=()=>{showFields(true);$('fields').scrollIntoView({behavior:'smooth'})};
+$('foto').onchange=e=>readLetter(e.target.files[0]);$('foto2').onchange=e=>readLetter(e.target.files[0]);
+window.__readLetter=readLetter;
+$('f').onsubmit=e=>{e.preventDefault();const id=$('eid').value;const v={who:$('who').value.trim()||'Onbekend',kind:$('kind').value,stat:$('stat').value,hoofd:+$('hoofd').value||0,kost:+$('kost').value||0,dl:$('dl').value,ref:$('ref').value.trim(),email:$('email').value.trim(),tel:$('tel').value.trim(),web:$('web').value.trim()};
+  if(id){Object.assign(st.debts.find(x=>x.id===id)||{},v)}else st.debts.push(Object.assign({id:'d'+Date.now(),done:false},v));save();fill(null);all();location.hash='overzicht'};
+$('cancel').onclick=()=>{fill(null);location.hash='overzicht'};
+
+let pickId=null;
+function renderCheck(){
+  const ds=st.debts.filter(d=>!d.done&&d.kost>0);
+  $('pick').innerHTML=ds.map(d=>`<button type="button" class="small${d.id===pickId?' on':''}" data-id="${esc(d.id)}">${esc(d.who)}</button>`).join('');
+  const h=+$('cH').value||0,k=+$('cK').value||0,m=maxKost(h);
+  $('cMax').textContent=eur(m);
+  $('cOut').innerHTML=h<=0?'Vul het oorspronkelijke bedrag in.':k>m+0.5?`<span class="bad">Er wordt ${eur(k-m)} te veel gevraagd.</span> Je hoeft dat deel niet te betalen. Stuur een bezwaarbrief. Let op: als de schuldeiser geen btw-plichtig bedrijf is, mag er 21% btw bij.`:`<span class="ok">Dit valt binnen de regels.</span> Wel kun je een betalingsregeling vragen.`;
+}
+$('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=st.debts.find(x=>x.id===b.dataset.id);pickId=d.id;$('cH').value=d.hoofd;$('cK').value=d.kost;renderCheck()});
+['cH','cK'].forEach(i=>$(i).addEventListener('input',renderCheck));
+$('toBezwaar').onclick=()=>{if(pickId){$('lD').value=pickId}$('lT').value='bezwaar';renderLetter()};
+
+const LT=[['regeling','Betalingsregeling aanvragen'],['uitstel','Uitstel vragen'],['bezwaar','Bezwaar tegen te hoge kosten'],['kifid','Klacht achteraf betalen (eerst naar de aanbieder)'],['duo','DUO: lager maandbedrag']];
+$('lT').innerHTML=LT.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('');
+function renderLetter(){
+  const cur=$('lD').value;$('lD').innerHTML=st.debts.filter(d=>!d.done).map(d=>`<option value="${esc(d.id)}">${esc(d.who)}</option>`).join('')||'<option value="">Nog geen schulden</option>';if(cur)$('lD').value=cur;
+  const d=st.debts.find(x=>x.id===$('lD').value)||{who:'[schuldeiser]',ref:'',hoofd:0,kost:0},n=$('lName').value||'[je naam]',p=+$('lPer').value||0,ref=d.ref||'[kenmerk]',t=$('lT').value,tot=amount(d),mx=maxKost(d.hoofd);
+  const dt=today().split('-').reverse().join('-'),head=`${n}\n[adres]\n\nAan: ${d.who}\nDatum: ${dt}\nKenmerk: ${ref}\n\n`,end=`\n\nWilt u dit schriftelijk of per mail bevestigen?\n\nMet vriendelijke groet,\n${n}`;
+  const body={
+   regeling:`Betreft: verzoek betalingsregeling\n\nGeachte heer, mevrouw,\n\nIk heb uw brief ontvangen over een openstaand bedrag van ${eur(tot)}. Ik wil dit bedrag betalen, maar kan het niet in één keer. Ik stel voor om ${eur(p)} per maand te betalen, vanaf de eerste van volgende maand${p>0&&tot>0?`. Dan is het bedrag in ongeveer ${Math.ceil(tot/p)} maanden betaald`:''}.\n\nIk verzoek u om tijdens deze regeling geen extra kosten of rente in rekening te brengen en de vordering niet door te sturen naar een incassobureau of deurwaarder.`,
+   uitstel:`Betreft: verzoek om uitstel van betaling\n\nGeachte heer, mevrouw,\n\nIk heb uw brief ontvangen over ${eur(tot)}. Op dit moment kan ik dit niet betalen. Ik breng mijn financiën in kaart en neem contact op met de schuldhulp van mijn gemeente. Ik vraag u om twee maanden uitstel van betaling en om in die tijd geen extra kosten te rekenen.`,
+   bezwaar:`Betreft: bezwaar tegen incassokosten\n\nGeachte heer, mevrouw,\n\nU vraagt ${eur(d.kost)} aan incassokosten over een hoofdsom van ${eur(d.hoofd)}. Volgens het Besluit vergoeding voor buitengerechtelijke incassokosten mag dat maximaal ${eur(mx)} zijn (exclusief eventuele btw). Ik verzoek u de kosten te verlagen naar het wettelijk maximum en mij een nieuw overzicht te sturen. Wilt u ook laten zien wanneer u mij de veertiendagenbrief heeft gestuurd?`,
+   kifid:`Betreft: klacht over achteraf betalen\n\nGeachte heer, mevrouw,\n\nIk heb via uw dienst achteraf betaald. Ik ben niet gevraagd naar mijn inkomen of lasten en er is geen kredietcheck gedaan. Achteraf betalen is een vorm van krediet. Kifid heeft in april 2026 in vergelijkbare zaken geoordeeld dat de aanbieder zonder kredietcheck de kredietregels heeft geschonden.\n\nIk vraag u daarom de vordering van ${eur(tot)} te laten vallen. Ik vraag u ook de incasso stop te zetten zolang deze klacht loopt. Als u mijn klacht afwijst, leg ik hem voor aan Kifid.`,
+   duo:`Betreft: verzoek lager maandbedrag\n\nGeachte heer, mevrouw,\n\nMijn inkomen is te laag om het huidige maandbedrag te betalen. Ik vraag u mijn maandbedrag opnieuw te berekenen op basis van mijn draagkracht. Mijn inkomensgegevens stuur ik mee.`}[t];
+  $('lTxt').value=head+body+end;
+  const subj={regeling:'Verzoek betalingsregeling',uitstel:'Verzoek uitstel van betaling',bezwaar:'Bezwaar incassokosten',kifid:'Klacht achteraf betalen',duo:'Verzoek lager maandbedrag'}[t]+(d.ref?' - kenmerk '+d.ref:'');
+  const ins=findInst(d.who);
+  const to=d.email,bodyTxt=$('lTxt').value,E=encodeURIComponent;
+  const via={gmail:['Verstuur via Gmail',`https://mail.google.com/mail/?view=cm&fs=1&to=${E(to||'')}&su=${E(subj)}&body=${E(bodyTxt)}`],outlook:['Verstuur via Outlook / Hotmail',`https://outlook.live.com/mail/0/deeplink/compose?to=${E(to||'')}&subject=${E(subj)}&body=${E(bodyTxt)}`],app:['Verstuur via mail-app',`mailto:${E(to||'')}?subject=${E(subj)}&body=${E(bodyTxt)}`]};
+  const pref=st.mailVia||'gmail',order=[pref,...['gmail','outlook','app'].filter(x=>x!==pref)];
+  $('mailBtns').innerHTML=order.map((k,i)=>`<a class="btn${i?' small':' main'}" data-via="${k}" href="${esc(via[k][1])}" target="_blank" rel="noopener">${via[k][0]}</a>`).join('');
+  if(to){$('lTo').innerHTML=`<b>Naar: ${esc(to)}</b>Onderwerp: ${esc(subj)}. Je mail opent helemaal ingevuld. Controleer hem en druk op versturen.`}
+  else{$('lTo').innerHTML=`<b>Geen e-mailadres bekend voor ${esc(d.who)}.</b>${ins?esc(ins.note):'Zet het e-mailadres van de brief bij deze schuld (Overzicht, Wijzig). De mail opent wel al met onderwerp en tekst.'}${(d.web||ins&&ins.web)?` <a href="${esc(d.web||ins.web)}" target="_blank" rel="noopener">Naar de website</a>`:''}${(d.tel||ins&&ins.tel)?` · Telefoon: ${esc(d.tel||ins.tel)}`:''}`}
+}
+['lD','lT','lName','lPer'].forEach(i=>$(i).addEventListener('input',()=>{if(i==='lName'){st.name=$('lName').value;save()}renderLetter()}));
+const copy=(src,msg)=>async()=>{try{await navigator.clipboard.writeText($(src).value);$(msg).textContent='Gekopieerd'}catch(e){$(src).select();$(msg).textContent='Selecteer en kopieer zelf (Ctrl of Cmd + C)'}};
+$('copy').onclick=copy('lTxt','copied');
+$('mailBtns').addEventListener('click',e=>{const a=e.target.closest('a[data-via]');if(!a)return;st.mailVia=a.dataset.via;const d=st.debts.find(x=>x.id===$('lD').value);if(d)d.sent=today();save();setTimeout(()=>{renderLetter();renderPlan();renderList()},300)});$('copyD').onclick=copy('dossier','copiedD');
+
+function renderBud(){
+  const row=(g,r,i)=>`<div class="row2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;align-items:end"><div><label for="b${g}n${i}">${g==='in'?'Inkomen':'Uitgave'}</label><input id="b${g}n${i}" data-g="${g}" data-i="${i}" data-f="0" value="${esc(r[0])}"></div><div><label for="b${g}v${i}">€ per maand</label><input id="b${g}v${i}" type="number" min="0" inputmode="decimal" data-g="${g}" data-i="${i}" data-f="1" value="${esc(r[1])}"></div><button type="button" class="small" data-del="${g}" data-i="${i}" aria-label="Verwijder regel">×</button></div>`;
+  $('bud').innerHTML=`<h3>Inkomen</h3>${st.bud.in.map((r,i)=>row('in',r,i)).join('')}<div class="acts" style="margin:10px 0 18px"><button type="button" class="small" data-add="in">Inkomen toevoegen</button></div><h3>Vaste lasten</h3>${st.bud.out.map((r,i)=>row('out',r,i)).join('')}<div class="acts" style="margin-top:10px"><button type="button" class="small" data-add="out">Uitgave toevoegen</button></div><p class="note" style="margin-top:12px">De bedragen bij de start zijn een voorbeeld. Vul je eigen bedragen in.</p>`;
+  calcBud();
+}
+function calcBud(){
+  const sIn=st.bud.in.reduce((a,r)=>a+(+r[1]||0),0),sOut=st.bud.out.reduce((a,r)=>a+(+r[1]||0),0),left=sIn-sOut,tot=st.debts.filter(d=>!d.done).reduce((a,d)=>a+amount(d),0);
+  $('left').textContent=eur(left);$('leftbar').style.width=(sIn>0?Math.max(0,Math.min(100,left/sIn*100)):0)+'%';
+  const m=left>0?Math.ceil(tot/left):Infinity;
+  $('leftTxt').innerHTML=left<=0?'<span class="bad">Je komt elke maand tekort.</span> Meld je bij de schuldhulp van je gemeente of bij Geldfit: dit los je niet alleen op.':tot<=0?'Je hebt geen open schulden.':`Als je alles wat overblijft gebruikt, ben je in ongeveer <b>${m} maanden</b> klaar. ${m>18?'Dat is langer dan 18 maanden: een schuldregeling of saneringskrediet via je gemeente is waarschijnlijk sneller.':'Hou wel wat over voor onverwachte kosten.'}`;
+}
+$('bud').addEventListener('input',e=>{const t=e.target;if(!t.dataset.g)return;st.bud[t.dataset.g][+t.dataset.i][+t.dataset.f]=t.dataset.f==='1'?(+t.value||0):t.value;save();calcBud()});
+$('bud').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.add){st.bud[b.dataset.add].push(['',0])}else if(b.dataset.del){st.bud[b.dataset.del].splice(+b.dataset.i,1)}else return;save();renderBud()});
+
+function renderDossier(){
+  const open=sorted().filter(d=>!d.done),tot=open.reduce((a,d)=>a+amount(d),0);
+  const sIn=st.bud.in.reduce((a,r)=>a+(+r[1]||0),0),sOut=st.bud.out.reduce((a,r)=>a+(+r[1]||0),0);
+  $('dossier').value=`Overzicht schulden (${today().split('-').reverse().join('-')})\n\n`+open.map(d=>`- ${d.who} | ${kind(d.kind)[1]} | ${stat(d.stat)[1]} | ${eur(amount(d))}${d.ref?' | kenmerk '+d.ref:''}`).join('\n')+`\n\nTotaal open: ${eur(tot)} bij ${open.length} schuldeisers\nInkomen per maand: ${eur(sIn)}\nVaste lasten per maand: ${eur(sOut)}\n\nIk wil graag hulp bij het oplossen van deze schulden en hoor graag of een saneringskrediet mogelijk is.`;
+}
+
+const INS=window.INSTANTIES||[],ZK=window.ZOEKEN||[];
+const findInst=t=>{t=String(t||'').toLowerCase();return INS.find(i=>i.m.some(w=>t.includes(w)))};
+st.zoek=st.zoek||{};
+function renderZoek(){
+  const n=ZK.filter(z=>st.zoek[z.id]).length;
+  $('zbar').style.width=(n/ZK.length*100)+'%';$('ztxt').textContent=`${n} van ${ZK.length} plekken gecheckt`;
+  $('zlist').innerHTML=ZK.map(z=>`<div class="zi"><input type="checkbox" id="z-${z.id}" data-z="${z.id}"${st.zoek[z.id]?' checked':''} aria-label="${esc(z.name)} gecheckt"><div><label for="z-${z.id}" style="margin:0">${esc(z.name)}</label><p style="margin:2px 0 6px">${esc(z.how)}</p><div class="acts">${z.url?`<a class="btn small" href="${esc(z.url)}" target="_blank" rel="noopener">Ga naar ${esc(z.name.split(' (')[0])}</a>`:''}<button type="button" class="small" data-add="${z.kind}" data-name="${esc(z.url?z.name.split(' (')[0]:'')}">Schuld gevonden, voeg toe</button></div></div></div>`).join('')+'<p class="note" style="margin-top:12px">Inloggen gebeurt op de officiële sites zelf. Deze app ziet je gegevens daar niet.</p>';
+}
+$('zlist').addEventListener('change',e=>{const z=e.target.dataset.z;if(!z)return;st.zoek[z]=e.target.checked;save();renderZoek()});
+$('zlist').addEventListener('click',e=>{const b=e.target.closest('button[data-add]');if(!b)return;fill(null);$('kind').value=b.dataset.add;$('who').value=b.dataset.name;const ins=findInst(b.dataset.name);if(ins){$('web').value=ins.web||'';$('tel').value=ins.tel||''}location.hash='toevoegen'});
+function renderSchema(){
+  const L=sorted(),open=L.filter(d=>!d.done);
+  if(!L.length){$('schema').innerHTML='';return}
+  const max=Math.max(...L.map(amount),1),by=k=>open.filter(d=>d.stat===k).reduce((a,d)=>a+amount(d),0);
+  const dls=open.filter(d=>d.dl).sort((a,b)=>a.dl<b.dl?-1:1),nd=dls[0];
+  const kostTeVeel=open.filter(d=>d.kost>0&&d.kost>maxKost(d.hoofd)+0.5).reduce((a,d)=>a+d.kost-maxKost(d.hoofd),0);
+  $('schema').innerHTML=`<h3 style="margin-top:8px">Schema van je schulden</h3><div class="kpis"><div class="kpi"><b>${open.length}</b><span>schuldeisers open</span></div><div class="kpi"><b>${eur(by('incasso')+by('deurwaarder'))}</b><span>bij incasso of deurwaarder</span></div><div class="kpi"><b>${nd?esc(nd.dl.split('-').reverse().join('-')):'geen'}</b><span>eerstvolgende deadline${nd?' ('+esc(nd.who)+')':''}</span></div>${kostTeVeel>0?`<div class="kpi"><b>${eur(kostTeVeel)}</b><span>mogelijk te veel incassokosten</span></div>`:''}</div><div class="sch">${L.map(d=>{const hot=!d.done&&stat(d.stat)[2]>=2;return `<span>${esc(d.who)}</span><div class="b${d.done?' done':hot?' hot':''}" style="width:${Math.max(2,amount(d)/max*100)}%"></div><span class="v">${eur(amount(d))}</span>`}).join('')}</div><div class="legend"><span><i style="background:#e0457b"></i>incasso of deurwaarder</span><span><i style="background:var(--ink)"></i>rekening of aanmaning</span><span><i style="background:var(--g)"></i>geregeld</span></div>`;
+}
+const G=window.GEMEENTEN||[];
+$('gem').innerHTML='<option value="">Kies je gemeente</option>'+G.map(g=>`<option value="${esc(g.n)}">${esc(g.n)}</option>`).join('');
+$('gem').value=st.gem||'Gorinchem';
+function renderGem(){
+  const g=G.find(x=>x.n===$('gem').value);
+  if(!g){$('gemInfo').innerHTML='<p class="lead">Kies hierboven je gemeente.</p>';return}
+  if(!g.steps){$('gemInfo').innerHTML=`<div class="panel"><h3>${esc(g.n)}</h3>${g.orgNote?`<p>${esc(g.orgNote)}</p>`:''}<p>De gegevens voor ${esc(g.n)} hebben we nog niet gecontroleerd. Wel geldt overal hetzelfde: elke gemeente moet gratis schuldhulp bieden, binnen 4 weken een eerste gesprek houden, en bij een crisis binnen 3 werkdagen.</p><ol class="steps"><li>Zoek op de website van gemeente ${esc(g.n)} naar "schulden" of bel het algemene nummer van je gemeente.</li><li>Vraag naar schuldhulpverlening en of een saneringskrediet mogelijk is.</li><li>Neem het overzicht hiernaast mee naar het gesprek.</li></ol><p>Weet je niet waar je moet beginnen? Geldfit helpt je anoniem verder en zoekt de hulp in jouw buurt.</p><a class="btn main" href="https://www.geldfit.nl" target="_blank" rel="noopener">Naar Geldfit</a></div>`;return}
+  $('gemInfo').innerHTML=`<h3>${esc(g.org)}</h3>${g.orgNote?`<p>${esc(g.orgNote)}</p>`:''}<p><b>Telefoon:</b> ${esc(g.tel)}</p><ol class="steps">${g.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><div class="acts">${g.links.map((l,i)=>`<a class="btn${i?'':' main'}" href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}</a>`).join('')}</div>${g.youth?`<p class="note" style="margin-top:12px">${esc(g.youth)}</p>`:''}<p class="note">Gecontroleerd op de officiële website, december 2026.</p>`;
+}
+$('gemInfo').addEventListener('click',e=>{const a=e.target.closest('a.main');if(a){st.gemDone=today();save()}});
+$('gem').addEventListener('change',()=>{st.gem=$('gem').value;save();renderGem()});
+function renderPlan(){
+  const own=st.debts.filter(d=>!d.sample),open=st.debts.filter(d=>!d.done),zk=ZK.filter(z=>st.zoek[z.id]).length;
+  const todo=sorted().filter(d=>!d.done&&!d.sent),sent=open.filter(d=>d.sent).length;
+  const sIn=st.bud.in.reduce((a,r)=>a+(+r[1]||0),0),sOut=st.bud.out.reduce((a,r)=>a+(+r[1]||0),0),left=sIn-sOut,tot=open.reduce((a,d)=>a+amount(d),0);
+  const needG=open.some(d=>d.stat==='deurwaarder')||open.length>=3||left<=0||(left>0&&tot/left>18);
+  const steps=[
+   {t:'Breng al je brieven in kaart',s:own.length?`${own.length} ${own.length===1?'brief':'brieven'} toegevoegd`:'Maak van elke brief een foto',ok:own.length>0,go:'#toevoegen',btn:'Foto maken'},
+   {t:'Zoek schulden waar je geen brief van hebt',s:`${zk} van ${ZK.length} plekken gecheckt`,ok:zk>=ZK.length,go:'#zoeken',btn:'Zoeken'},
+   {t:'Stuur elke schuldeiser een brief',s:open.length?`${sent} van ${open.length} verstuurd`:'Nog geen open schulden',ok:open.length>0&&!todo.length,go:'#brieven',btn:'Brief sturen',mail:todo[0]},
+   {t:needG?'Vraag hulp bij je gemeente':'Hulp van je gemeente (als het niet lukt)',s:st.gemDone?'Aangemeld':needG?'Aangeraden: je hebt veel of grote schulden':'Alleen nodig als aflossen niet lukt',ok:!!st.gemDone||(!needG&&own.length>0&&!todo.length),go:'#gemeente',btn:'Hulp'}];
+  const cur=steps.findIndex(x=>!x.ok);
+  $('plan').innerHTML=steps.map((x,i)=>`<li class="${x.ok?'ok':i===cur?'now':''}"><span class="n">${x.ok?'✓':i+1}</span><span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${x.ok?'':`<a class="btn small" href="${x.go}">${x.btn}</a>`}</li>`).join('');
+  let n;
+  if(cur<0)n={k:'Goed bezig',t:'Alles is geregeld',p:'Hou je afspraken bij en voeg nieuwe brieven meteen toe.',b:'Foto van een nieuwe brief',h:'#toevoegen'};
+  else if(cur===2&&steps[2].mail){const d=steps[2].mail;n={k:'Jouw volgende stap',t:`Stuur ${d.who} een brief`,p:NEXT[d.stat],b:'Brief klaarzetten',mail:d.id}}
+  else n={k:'Jouw volgende stap',t:steps[cur].t,p:steps[cur].s,b:steps[cur].btn,h:steps[cur].go};
+  $('nextcard').innerHTML=`<small>${esc(n.k)}</small><b>${esc(n.t)}</b><p>${esc(n.p)}</p>${n.mail?`<button type="button" class="btn" data-mail="${esc(n.mail)}">${esc(n.b)}</button>`:`<a class="btn" href="${n.h}">${esc(n.b)}</a>`}`;
+}
+$('nextcard').addEventListener('click',e=>{const b=e.target.closest('[data-mail]');if(!b)return;openLetterFor(st.debts.find(x=>x.id===b.dataset.mail))});
+function openLetterFor(d){if(!d)return;location.hash='brieven';renderLetter();$('lD').value=d.id;$('lT').value=d.kind==='bnpl'?'kifid':d.kost>0&&d.kost>maxKost(d.hoofd)+.5?'bezwaar':d.kind==='duo'?'duo':'regeling';renderLetter()}
+function all(){renderPlan();renderGem();renderZoek();renderSchema();renderHead();renderList();renderCheck();renderLetter();renderBud();renderDossier()}
+$('lName').value=st.name||'';
+const views=['overzicht','toevoegen','zoeken','checks','brieven','budget','gemeente'];
+function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'overzicht';views.forEach(x=>$("v-"+x).classList.toggle('on',x===v));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));if(v==='gemeente')renderDossier();if(v==='brieven')renderLetter();if(v==='checks')renderCheck();if(v==='zoeken')renderZoek()}
+addEventListener('hashchange',()=>{route();scrollTo({top:document.querySelector('nav').offsetTop})});
+fill(null);all();route();
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('installBtn').hidden=false});
+$('installBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('installBtn').hidden=true};
+if(/iphone|ipad/i.test(navigator.userAgent))$('installTxt').innerHTML='Open deze pagina in <b>Safari</b>. Tik onderaan op <b>Delen</b> (vierkant met pijl omhoog), scroll en kies <b>Zet op beginscherm</b>. Daarna open je Schuldenmap gewoon via het icoon.';
+else if(/android/i.test(navigator.userAgent))$('installTxt').innerHTML='Tik op <b>Installeer de app</b> hierboven. Zie je die knop niet? Tik in Chrome op de <b>drie puntjes</b> rechtsboven en kies <b>App installeren</b>.';
+if('serviceWorker' in navigator&&location.protocol!=='file:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
