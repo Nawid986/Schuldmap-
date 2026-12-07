@@ -359,7 +359,7 @@ footer{padding-bottom:150px}
     <div class="acts"><button type="button" id="bakBtn">Back-up maken</button><label class="btn" for="bakIn">Back-up terugzetten</label><input id="bakIn" class="vh" type="file" accept=".json,application/json"></div>
     <p class="note" id="baktxt" style="margin-bottom:0"></p>
   </div>
-  <p>Eerste testversie. Je gegevens staan alleen in deze browser op dit toestel; wis je browsergegevens, dan ben je ze kwijt. Dit is informatie en geen persoonlijk financieel of juridisch advies. Zet de app op je beginscherm via het deelmenu van je browser: "Zet op beginscherm".</p>
+  <p>Versie 7 (7 december 2026). Eerste testversie. Je gegevens staan alleen in deze browser op dit toestel; wis je browsergegevens, dan ben je ze kwijt. Dit is informatie en geen persoonlijk financieel of juridisch advies. Zet de app op je beginscherm via het deelmenu van je browser: "Zet op beginscherm".</p>
   <div class="acts"><button type="button" id="wipe">Alles wissen</button></div>
 </div></footer>
 
@@ -728,7 +728,11 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('inst
 $('installBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('installBtn').hidden=true};
 if(/iphone|ipad/i.test(navigator.userAgent))$('installTxt').innerHTML='Open deze pagina in <b>Safari</b>. Tik onderaan op <b>Delen</b> (vierkant met pijl omhoog), scroll en kies <b>Zet op beginscherm</b>. Daarna open je Schuldenmap gewoon via het icoon.';
 else if(/android/i.test(navigator.userAgent))$('installTxt').innerHTML='Tik op <b>Installeer de app</b> hierboven. Zie je die knop niet? Tik in Chrome op de <b>drie puntjes</b> rechtsboven en kies <b>App installeren</b>.';
-if('serviceWorker' in navigator&&location.protocol!=='file:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+if('serviceWorker' in navigator&&location.protocol!=='file:'){try{
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||reloaded)return;if(scan&&location.hash==='#toevoegen')return;reloaded=true;location.reload()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)up()});setInterval(up,3600000)}).catch(()=>{});
+}catch(e){}}
 }
 </script>
 </body>
