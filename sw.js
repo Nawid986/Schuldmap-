@@ -2,7 +2,7 @@
    App-bestanden: eerst internet (altijd de nieuwste versie), offline uit de cache.
    Grote foto-lezer bestanden: uit de cache (veranderen niet).
    Een nieuwe versie neemt meteen over en herlaadt open schermen. */
-const V = 'schuldenmap-v7';
+const V = 'schuldenmap-v8';
 const CORE = ['./', './index.html', './gemeenten.js', './instanties.js', './manifest.webmanifest', './ocr/parse.js', './ocr/tesseract.min.js', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 const OCR = ['./ocr/ocrworker.js', './ocr/worker.min.js', './ocr/lang/nld.js', './ocr/core/tesseract-core-simd-lstm.wasm.js', './ocr/core/tesseract-core-lstm.wasm.js'];
 self.addEventListener('install', e => {
