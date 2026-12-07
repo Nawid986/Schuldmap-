@@ -58,7 +58,15 @@
     if (H === null && totaal !== null) H = Math.max(0, totaal - K);
     if (H === null && all.length) H = Math.max(...all) - K;
     // kenmerk
-    const ref = (clean.match(/(?:betalingskenmerk|kenmerk|dossiernummer|dossiernr\.?|referentie|klantnummer|factuurnummer|vorderingsnummer|zaaknummer)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/. ]{3,24}[A-Z0-9])/i) || [])[1] || '';
+    const REFRX = /(betalingskenmerk|kenmerk|dossiernummer|dossiernr\.?|dossier|referentie|klantnummer|factuurnummer|vorderingsnummer|zaaknummer|debiteurnummer|relatienummer|contractnummer|beschikkingsnummer|cjib-nummer|uw nummer|ons nummer)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/. ]{3,24}[A-Z0-9])/gi;
+    const refs = []; let rm;
+    while ((rm = REFRX.exec(clean))) { const tk = rm[2].trim().split(' '); const keep = []; tk.forEach((t, i) => { if (keep.length === i && (/\d/.test(t) || (i === 0 && t.length <= 4 && /\d/.test(tk[1] || '')))) keep.push(t); }); const v = keep.join(' '); if (v.replace(/\D/g, '').length >= 3 && !refs.some(x => x.v === v)) refs.push({ l: rm[1].toLowerCase(), v }); }
+    const dosR = refs.find(r => /dossier|vordering|zaak|debiteur|ons nummer/.test(r.l));
+    const refR = refs.find(r => r !== dosR) || dosR;
+    const ref = refR ? refR.v : '', dossier = dosR && dosR !== refR ? dosR.v : '';
+    // datum van de brief
+    const bdM = clean.match(new RegExp('(?:^|\\n|\\s)(?:datum|dagtekening|verzonden op)\\s*:?\\s*(\\d{1,2}[-\\/. ]\\d{1,2}[-\\/. ]20\\d{2}|\\d{1,2}\\s+(?:' + MONTHS.join('|') + ')\\s+20\\d{2})', 'i'));
+    const bdate = bdM ? ((dates(bdM[1])[0] || {}).d || '') : '';
     // datum vóór
     const ds = dates(clean); let dl = '';
     const dueIdx = low.search(/(?:vóór|voor|uiterlijk|binnen 14 dagen|niet later dan|te betalen op)/);
@@ -76,7 +84,7 @@
     if (web && !/^https?:/i.test(web)) web = 'https://' + web;
     who = who.replace(/^([A-Za-z0-9]\s+)+(?=\S{2})/, '').replace(/[|_~]+/g, '').trim();
     if (/centraal justitieel incassobureau|\bcjib\b/i.test(clean) && (!who || /centraal justitieel/i.test(who))) who = 'CJIB';
-    return { who: who.slice(0, 60), kind, stat, hoofd: H !== null ? Math.round(H * 100) / 100 : '', kost: Math.round(K * 100) / 100, dl, ref: ref.trim(), iban, email, tel, web };
+    return { who: who.slice(0, 60), kind, stat, hoofd: H !== null ? Math.round(H * 100) / 100 : '', kost: Math.round(K * 100) / 100, dl, ref: ref.trim(), dossier, refs: refs.map(r => r.v), bdate, iban, email, tel, web };
   }
   root.parseLetter = parse;
   if (typeof module !== 'undefined') module.exports = parse;

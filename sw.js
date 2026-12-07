@@ -1,5 +1,5 @@
 /* Schuldenmap service worker: werkt offline. Alles uit de cache, daarna stil bijwerken. */
-const V = 'schuldenmap-v5';
+const V = 'schuldenmap-v6';
 const CORE = ['./', './index.html', './gemeenten.js', './instanties.js', './manifest.webmanifest', './ocr/parse.js', './ocr/tesseract.min.js', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 const OCR = ['./ocr/ocrworker.js', './ocr/worker.min.js', './ocr/lang/nld.js', './ocr/core/tesseract-core-simd-lstm.wasm.js', './ocr/core/tesseract-core-lstm.wasm.js'];
 self.addEventListener('install', e => {
@@ -15,5 +15,12 @@ self.addEventListener('fetch', e => {
     const hit = await c.match(e.request, { ignoreSearch: true });
     const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
     return hit || net;
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) { if ('focus' in c) { c.navigate && c.navigate('./#overzicht'); return c.focus(); } }
+    return self.clients.openWindow('./#overzicht');
   }));
 });
